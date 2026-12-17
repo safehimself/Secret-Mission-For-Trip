@@ -1,0 +1,60 @@
+{
+  "rooms": {
+    "7YQGGZ": {
+      "code": "7YQGGZ",
+      "title": "ทริปทดสอบ",
+      "mode": "modular",
+      "includeDecoys": true,
+      "status": "ended",
+      "hostPinHash": "c3dc30d2c00e1bb45d7a1479b2e1cb2e:d3e8bc01fed130babcea1132cbdb2810b0c640b1fbf6050569b200771794043d",
+      "hostToken": "b16846643a4ab1b6ca307ba5efe76b183c73d281da27b3eb",
+      "players": [
+        {
+          "id": "68506255-0e1b-4457-bbf2-cb69e101a20d",
+          "name": "มิว",
+          "pinHash": "5034356855f156dff17546fb1231adc4:9dc3a995e0cdaa617a6e0835e4d1e24137f5b0d7cf95143277e6b918c14f2427",
+          "token": "030b41193ca8c99d2151bdeb8c1ccae0fc6dd7332e314ceb",
+          "action": "แกล้งทักว่ามีอะไรติดผมแล้วแตะไหล่/หัวเบาๆ 1 ที",
+          "condition": "ตอนกำลังจะถ่ายรูปกลุ่ม",
+          "submitted": true,
+          "assigned": {
+            "action": "ชวนเพื่อนคุยเรื่องอาหารจานโปรดแล้วแอบยัดคำว่า \"สุดจัด\" ให้ได้ 3 รอบ",
+            "condition": "ทันทีที่รถจอดติดไฟแดง",
+            "actionAuthorId": null,
+            "actionAuthorName": "ระบบ (ตัวหลอก)",
+            "conditionAuthorId": "591648a2-5f5f-427e-a2c4-1a45368cbda4",
+            "conditionAuthorName": "บอส",
+            "isSystemAction": true,
+            "isSystemCondition": false
+          },
+          "completed": false,
+          "joinedAt": "2026-12-17T18:42:54.780Z"
+        },
+        {
+          "id": "591648a2-5f5f-427e-a2c4-1a45368cbda4",
+          "name": "บอส",
+          "pinHash": "2f77ee4e0d522f98e0ea084d128c03af:ef2a65c163cb78c470ca8b5e975b5c052ebf6ea82ae02b580e505211078f97d6",
+          "token": "15b4cbe32ba061d4d9b0b8a208d99c0147d44407d38e646d",
+          "action": "แอบปรบมือ 3 ครั้งแล้วทำหน้าเนียน",
+          "condition": "ทันทีที่รถจอดติดไฟแดง",
+          "submitted": true,
+          "assigned": {
+            "action": "ชี้ไปที่ท้องฟ้าหรือวิวข้างทางแล้วชวนเพื่อนมองตามให้ได้",
+            "condition": "ตอนกำลังจะถ่ายรูปกลุ่ม",
+            "actionAuthorId": null,
+            "actionAuthorName": "ระบบ (ตัวหลอก)",
+            "conditionAuthorId": "68506255-0e1b-4457-bbf2-cb69e101a20d",
+            "conditionAuthorName": "มิว",
+            "isSystemAction": true,
+            "isSystemCondition": false
+          },
+          "completed": true,
+          "joinedAt": "2026-12-17T18:43:09.122Z"
+        }
+      ],
+      "createdAt": "2026-12-17T18:42:49.495Z",
+      "revealedAt": "2026-12-17T18:43:17.017Z",
+      "endedAt": "2026-12-17T18:43:37.956Z"
+    }
+  }
+}
