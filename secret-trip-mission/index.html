@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ภารกิจลับร่วมทริป | Secret Trip Mission</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="bg-orb bg-orb-1"></div>
+  <div class="bg-orb bg-orb-2"></div>
+
+  <main class="container">
+    <header class="brand-header">
+      <a href="/" class="brand-link" id="homeLink">
+        <span class="brand-badge">🕵️‍♂️ ภารกิจลับร่วมทริป</span>
+      </a>
+      <p class="brand-sub">ส่งภารกิจแบบลับๆ สุ่มไขว้ชิ้นส่วน ห้ามได้ของตัวเอง และไม่มีใครเดาออก!</p>
+    </header>
+
+    <div id="toast" class="toast hidden" role="alert"></div>
+
+    <!-- LANDING VIEW -->
+    <section id="landingView" class="stack hidden">
+      <div class="card hero-card">
+        <div class="card-head">
+          <h2>สร้างห้องเล่นใหม่</h2>
+          <span class="pill pill-accent">สำหรับหัวหน้าทริป</span>
+        </div>
+        <form id="createRoomForm" class="form-stack">
+          <label class="field">
+            <span>ชื่อทริป / ชื่อห้อง</span>
+            <input type="text" id="roomTitleInput" placeholder="เช่น ทริปเขาใหญ่สุดป่วน" maxlength="80" required />
+          </label>
+
+          <div class="field">
+            <span>รูปแบบการสุ่มภารกิจ</span>
+            <div class="mode-grid">
+              <label class="mode-option">
+                <input type="radio" name="roomMode" value="modular" checked />
+                <div class="mode-box">
+                  <strong>🧩 สุ่มไขว้ชิ้นส่วน (แนะนำ)</strong>
+                  <small>แยกกรอก [การกระทำ] + [เงื่อนไข/จังหวะ] แล้วจับคู่ข้ามคนเขียน กันคนเขียนยืนดูจับผิด!</small>
+                </div>
+              </label>
+              <label class="mode-option">
+                <input type="radio" name="roomMode" value="classic" />
+                <div class="mode-box">
+                  <strong>📝 ภารกิจเดี่ยว (Classic)</strong>
+                  <small>พิมพ์ภารกิจ 1 ข้อเต็มๆ แล้วสุ่มแจกแบบห้ามซ้ำเจ้าของ</small>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <label class="field">
+            <span>รหัส PIN หัวหน้าห้อง (ตัวเลข 4–6 หลัก)</span>
+            <input type="password" id="hostPinInput" inputmode="numeric" pattern="\d{4,6}" maxlength="6" placeholder="เช่น 1234 (ใช้กดสุ่มแจก &amp; เฉลย)" required />
+          </label>
+
+          <button type="submit" class="btn btn-primary btn-lg">สร้างห้องและรับลิงก์ชวนเพื่อน</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>เข้าห้องที่มีอยู่แล้ว</h2>
+        </div>
+        <form id="joinRoomCodeForm" class="inline-form">
+          <input type="text" id="roomCodeInput" placeholder="กรอกรหัสห้อง 6 หลัก เช่น TRIP42" maxlength="10" required />
+          <button type="submit" class="btn btn-secondary">เข้าห้อง</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ROOM VIEW -->
+    <section id="roomView" class="stack hidden">
+      <div class="card room-banner">
+        <div class="room-top">
+          <div>
+            <div class="room-meta-row">
+              <span id="roomStatusPill" class="pill">กำลังรับภารกิจ</span>
+              <span id="roomModePill" class="pill pill-muted">สุ่มไขว้ชิ้นส่วน</span>
+            </div>
+            <h1 id="roomTitleDisplay" class="room-title">-</h1>
+          </div>
+          <div class="code-box">
+            <span class="code-label">รหัสห้อง</span>
+            <strong id="roomCodeDisplay" class="code-value">------</strong>
+          </div>
+        </div>
+        <div class="room-actions">
+          <button type="button" id="copyLinkBtn" class="btn btn-outline btn-sm">🔗 คัดลอกลิงก์ชวนเพื่อน</button>
+          <button type="button" id="refreshBtn" class="btn btn-ghost btn-sm">↻ รีเฟรช</button>
+        </div>
+      </div>
+
+      <!-- PLAYER AUTH CARD -->
+      <div id="playerAuthCard" class="card hidden">
+        <div class="tabs" id="authTabs">
+          <button type="button" class="tab-btn active" data-auth-tab="join">เข้าเล่นใหม่</button>
+          <button type="button" class="tab-btn" data-auth-tab="login">เข้าด้วยชื่อเดิม</button>
+        </div>
+        <p id="authClosedHint" class="hint-box hidden">ห้องนี้สุ่มแจกภารกิจไปแล้ว — กรอกชื่อเดิมและ PIN เพื่อเปิดดูภารกิจของคุณ</p>
+
+        <form id="playerAuthForm" class="form-stack">
+          <label class="field">
+            <span>ชื่อเล่นของคุณ</span>
+            <input type="text" id="playerNameInput" placeholder="เช่น มิว, บอส, แพร" maxlength="30" required />
+          </label>
+          <label class="field">
+            <span>รหัส PIN ส่วนตัว (ตัวเลข 4–6 หลัก)</span>
+            <input type="password" id="playerPinInput" inputmode="numeric" pattern="\d{4,6}" maxlength="6" placeholder="ตั้งไว้กันเพื่อนแอบเปิดดูภารกิจเรา" required />
+          </label>
+          <button type="submit" id="playerAuthSubmitBtn" class="btn btn-primary btn-lg">เข้าร่วมห้อง</button>
+        </form>
+      </div>
+
+      <!-- PLAYER WORKSPACE -->
+      <div id="playerWorkspace" class="stack hidden">
+        <div class="card player-header-card">
+          <div class="player-bar">
+            <div>
+              <span class="muted-label">ผู้เล่นปัจจุบัน</span>
+              <strong id="currentPlayerName" class="player-name-title">-</strong>
+            </div>
+            <button type="button" id="logoutPlayerBtn" class="btn btn-ghost btn-sm">เปลี่ยนคน / ออก</button>
+          </div>
+        </div>
+
+        <!-- COLLECTING PHASE: SUBMIT / EDIT -->
+        <div id="submitMissionCard" class="card hidden">
+          <div class="card-head">
+            <h2>ส่งภารกิจลับเข้ากองกลาง</h2>
+            <span id="mySubmitBadge" class="pill pill-warn">ยังไม่ส่ง</span>
+          </div>
+          <p id="modularExplain" class="hint-box">
+            <strong>วิธีกันคนเขียนรู้ทัน:</strong> ระบบจะแยก <em>การกระทำ</em> และ <em>เงื่อนไข</em> ของคุณไปจับคู่ข้ามกับของคนอื่น (และคุณจะไม่ได้ชิ้นส่วนของตัวเองเลย)
+          </p>
+          <form id="missionForm" class="form-stack">
+            <label class="field">
+              <span id="actionFieldLabel">1. การกระทำ (Action)</span>
+              <textarea id="actionInput" rows="2" maxlength="160" placeholder="เช่น ชวนเพื่อน 1 คนมองฟ้าแล้วชี้ก้อนเมฆ หรือ แอบหยิบทิชชู่ให้ก่อนเขาขอ" required></textarea>
+              <div id="actionChips" class="chip-row"></div>
+            </label>
+
+            <label class="field" id="conditionFieldWrap">
+              <span>2. เงื่อนไข / จังหวะเวลา (Condition)</span>
+              <textarea id="conditionInput" rows="2" maxlength="160" placeholder="เช่น ตอนกำลังรออาหารมาเสิร์ฟ หรือ ทันทีที่มีคนพูดคำว่าหิว"></textarea>
+              <div id="conditionChips" class="chip-row"></div>
+            </label>
+
+            <button type="submit" id="saveMissionBtn" class="btn btn-primary btn-lg">บันทึกภารกิจลับ</button>
+          </form>
+        </div>
+
+        <!-- REVEALED / ENDED PHASE: MY ASSIGNED MISSION -->
+        <div id="assignedMissionCard" class="card mission-reveal-card hidden">
+          <div class="card-head">
+            <h2>🎯 ภารกิจลับของคุณ</h2>
+            <span id="myCompleteBadge" class="pill pill-muted">กำลังทำภารกิจ</span>
+          </div>
+
+          <div id="missionPrivacyShield" class="privacy-shield">
+            <div class="shield-content">
+              <span class="shield-icon">🔒</span>
+              <strong>ซ่อนภารกิจไว้กันเพื่อนแอบมอง</strong>
+              <p>เช็กให้ชัวร์ว่าไม่มีใครมองหน้าจอ แล้วแตะเพื่อเปิดอ่าน</p>
+              <button type="button" id="togglePeekBtn" class="btn btn-primary">👁️ แตะเพื่อเปิดดูภารกิจ</button>
+            </div>
+          </div>
+
+          <div id="missionContentBox" class="mission-revealed-box hidden">
+            <div class="mission-part">
+              <span class="mission-part-label" id="assignedActionLabel">ต้องทำอะไร</span>
+              <p id="assignedActionText" class="mission-main-text">-</p>
+            </div>
+            <div id="assignedConditionWrap" class="mission-part mission-part-condition">
+              <span class="mission-part-label">เงื่อนไข / จังหวะเวลา</span>
+              <p id="assignedConditionText" class="mission-sub-text">-</p>
+            </div>
+            <div class="mission-card-actions">
+              <button type="button" id="hidePeekBtn" class="btn btn-outline btn-sm">🙈 ซ่อนหน้าจอ</button>
+              <button type="button" id="toggleCompleteBtn" class="btn btn-success btn-sm">✅ ทำภารกิจสำเร็จแล้ว!</button>
+            </div>
+          </div>
+
+          <details class="my-own-spoiler">
+            <summary>ดูภารกิจที่ฉันเป็นคนส่งไว้ (เผื่อลืม)</summary>
+            <p id="myOwnSubmittedPreview" class="spoiler-text">-</p>
+          </details>
+        </div>
+      </div>
+
+      <!-- END OF TRIP FULL REVEAL -->
+      <div id="fullRevealCard" class="card hidden">
+        <div class="card-head">
+          <h2>🎉 เฉลยภารกิจทั้งหมดหลังจบทริป</h2>
+        </div>
+        <p class="hint-box">มาดูกันว่าใครเป็นคนคิดอะไร แล้วใครเป็นคนได้ภารกิจนั้นไปทำ!</p>
+        <div id="fullRevealList" class="reveal-list"></div>
+      </div>
+
+      <!-- ROSTER CARD -->
+      <div class="card">
+        <div class="card-head">
+          <h2>รายชื่อผู้ร่วมทริป</h2>
+          <span id="rosterProgressText" class="pill pill-muted">0/0</span>
+        </div>
+        <div class="progress-track">
+          <div id="rosterProgressBar" class="progress-fill" style="width: 0%"></div>
+        </div>
+        <ul id="rosterList" class="roster-list"></ul>
+      </div>
+
+      <!-- HOST CONTROLS CARD -->
+      <div class="card host-card">
+        <div class="card-head">
+          <h2>👑 ส่วนควบคุมของหัวหน้าห้อง</h2>
+          <span id="hostStatusBadge" class="pill pill-muted">ล็อกอยู่</span>
+        </div>
+
+        <div id="hostUnlockArea">
+          <p class="muted-small">หัวหน้าห้องสามารถกดสุ่มแจกภารกิจ ลบชื่อคนที่ส่งค้าง หรือกดเฉลยหลังจบทริปได้ที่นี่</p>
+          <form id="hostLoginForm" class="inline-form">
+            <input type="password" id="hostUnlockPinInput" inputmode="numeric" pattern="\d{4,6}" maxlength="6" placeholder="ใส่ PIN หัวหน้าห้อง" required />
+            <button type="submit" class="btn btn-secondary btn-sm">ปลดล็อก</button>
+          </form>
+        </div>
+
+        <div id="hostActionsArea" class="stack-sm hidden">
+          <p id="distributeHint" class="muted-small"></p>
+          <button type="button" id="distributeBtn" class="btn btn-primary btn-lg hidden">🎲 สุ่มแจกภารกิจให้ทุกคน!</button>
+          <button type="button" id="endRevealBtn" class="btn btn-accent btn-lg hidden">🎉 เฉลยภารกิจทั้งหมด (หลังจบทริป)</button>
+          <button type="button" id="newRoundBtn" class="btn btn-outline hidden">🔄 เริ่มรอบใหม่ (ล้างภารกิจเดิม)</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
