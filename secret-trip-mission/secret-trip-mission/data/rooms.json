@@ -111,6 +111,84 @@
       "createdAt": "2026-12-17T20:45:01.069Z",
       "revealedAt": "2026-12-17T20:45:41.266Z",
       "endedAt": "2026-12-17T20:45:52.506Z"
+    },
+    "7FK8": {
+      "code": "7FK8",
+      "title": "ทริป 2 แอคชั่น",
+      "mode": "modular",
+      "includeDecoys": false,
+      "status": "ended",
+      "hostPinHash": "051546a21b93942df2589260649022bd:e72358daac03b2945bc6c7951fffaee373a2cb32c059ad4dd606c46ec301c0c0",
+      "hostToken": "bb180a75227346b0c1d0f07dea15bd682462173496a25706",
+      "players": [
+        {
+          "id": "5769c776-dec7-4506-b09d-863679f0e32b",
+          "name": "มิว",
+          "pinHash": "d1cde661ceda5ed9ebb8c7a87718953a:93af354d0de0a0c0f175e7afb69de53e963626b3bc52c5dbde362c48ff12e81b",
+          "token": "7082551548359587d8c4e65ceaa6a22af4beda8e41e03623",
+          "action1": "แกล้งทักว่ามีอะไรติดผมแล้วแตะไหล่/หัวเบาๆ 1 ที",
+          "action2": "ขอให้เพื่อน 1 คนช่วยถ่ายรูปมุมเผลอให้",
+          "condition": "ตอนกำลังจะถ่ายรูปกลุ่ม",
+          "submitted": true,
+          "assigned": {
+            "actions": [
+              "ขอกอดเพื่อน 1 คน",
+              "แอบปรบมือ 3 ที"
+            ],
+            "condition": "ตอนขึ้นรถ",
+            "actionAuthors": [
+              {
+                "id": "392c1de4-394b-41dc-8624-86a731aa1d2f",
+                "name": "บอส"
+              },
+              {
+                "id": "392c1de4-394b-41dc-8624-86a731aa1d2f",
+                "name": "บอส"
+              }
+            ],
+            "conditionAuthorId": "392c1de4-394b-41dc-8624-86a731aa1d2f",
+            "conditionAuthorName": "บอส"
+          },
+          "chosenActionIndex": null,
+          "completed": false,
+          "joinedAt": "2026-12-21T11:21:29.825Z"
+        },
+        {
+          "id": "392c1de4-394b-41dc-8624-86a731aa1d2f",
+          "name": "บอส",
+          "pinHash": "bacf81de3af072ec648ffc5700dcdfc8:a44fe5f7c485439a97518959ef1cd1cd99a27087de3a31a4d041faddeb1c67c0",
+          "token": "090f5c68a4807516f1cadc8be5983a7a91bf996960cd44e3",
+          "action1": "แอบปรบมือ 3 ที",
+          "action2": "ขอกอดเพื่อน 1 คน",
+          "condition": "ตอนขึ้นรถ",
+          "submitted": true,
+          "assigned": {
+            "actions": [
+              "แกล้งทักว่ามีอะไรติดผมแล้วแตะไหล่/หัวเบาๆ 1 ที",
+              "ขอให้เพื่อน 1 คนช่วยถ่ายรูปมุมเผลอให้"
+            ],
+            "condition": "ตอนกำลังจะถ่ายรูปกลุ่ม",
+            "actionAuthors": [
+              {
+                "id": "5769c776-dec7-4506-b09d-863679f0e32b",
+                "name": "มิว"
+              },
+              {
+                "id": "5769c776-dec7-4506-b09d-863679f0e32b",
+                "name": "มิว"
+              }
+            ],
+            "conditionAuthorId": "5769c776-dec7-4506-b09d-863679f0e32b",
+            "conditionAuthorName": "มิว"
+          },
+          "chosenActionIndex": 1,
+          "completed": true,
+          "joinedAt": "2026-12-21T11:21:53.217Z"
+        }
+      ],
+      "createdAt": "2026-12-21T11:21:23.221Z",
+      "revealedAt": "2026-12-21T11:22:00.817Z",
+      "endedAt": "2026-12-21T11:22:33.359Z"
     }
   }
 }

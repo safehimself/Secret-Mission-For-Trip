@@ -110,9 +110,18 @@ function createAppServer(options = {}) {
           return sendJson(res, 200, store.submitMission(code, playerToken, body));
         }
 
+        if (sub === 'select-action' && method === 'POST') {
+          const body = await readJsonBody(req);
+          return sendJson(res, 200, store.selectAction(code, playerToken, body.actionIndex));
+        }
+
         if (sub === 'complete' && method === 'POST') {
           const body = await readJsonBody(req);
-          return sendJson(res, 200, store.toggleComplete(code, playerToken, body.completed));
+          return sendJson(
+            res,
+            200,
+            store.toggleComplete(code, playerToken, body.completed, body.actionIndex)
+          );
         }
 
         if (sub === 'distribute' && method === 'POST') {
