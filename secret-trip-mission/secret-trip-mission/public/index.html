@@ -40,7 +40,7 @@
                 <input type="radio" name="roomMode" value="modular" checked />
                 <div class="mode-box">
                   <strong>🧩 สุ่มไขว้ชิ้นส่วน (แนะนำ)</strong>
-                  <small>แยกกรอก [การกระทำ] + [เงื่อนไข/จังหวะ] แล้วจับคู่ข้ามคนเขียน กันคนเขียนยืนดูจับผิด!</small>
+                  <small>แยกกรอก [การกระทำ 2 ข้อ] + [เงื่อนไข/จังหวะ 1 ข้อ] แล้วจับคู่ข้ามคนเขียน (ตอนเล่นเลือกทำได้ 1 ข้อ)</small>
                 </div>
               </label>
               <label class="mode-option">
@@ -67,7 +67,7 @@
           <h2>เข้าห้องที่มีอยู่แล้ว</h2>
         </div>
         <form id="joinRoomCodeForm" class="inline-form">
-          <input type="text" id="roomCodeInput" placeholder="กรอกรหัสห้อง 6 หลัก เช่น TRIP42" maxlength="10" required />
+          <input type="text" id="roomCodeInput" placeholder="กรอกรหัสห้อง 4 หลัก เช่น K7M2" maxlength="10" required />
           <button type="submit" class="btn btn-secondary">เข้าห้อง</button>
         </form>
       </div>
@@ -86,7 +86,7 @@
           </div>
           <div class="code-box">
             <span class="code-label">รหัสห้อง</span>
-            <strong id="roomCodeDisplay" class="code-value">------</strong>
+            <strong id="roomCodeDisplay" class="code-value">----</strong>
           </div>
         </div>
         <div class="room-actions">
@@ -135,18 +135,28 @@
             <span id="mySubmitBadge" class="pill pill-warn">ยังไม่ส่ง</span>
           </div>
           <p id="modularExplain" class="hint-box">
-            <strong>วิธีกันคนเขียนรู้ทัน:</strong> ระบบจะแยก <em>การกระทำ</em> และ <em>เงื่อนไข</em> ของคุณไปจับคู่ข้ามกับของคนอื่น (และคุณจะไม่ได้ชิ้นส่วนของตัวเองเลย)
+            <strong>กติกาใหม่:</strong> ใส่ <em>การกระทำ (Action)</em> คนละ 2 ข้อ และ <em>เงื่อนไข (Condition)</em> 1 ข้อ ระบบจะสุ่มแจกให้คนละ 2 Action + 1 Condition เพื่อเลือกทำข้อที่เข้ากับจังหวะได้เอง
           </p>
           <form id="missionForm" class="form-stack">
             <label class="field">
-              <span id="actionFieldLabel">1. การกระทำ (Action)</span>
-              <textarea id="actionInput" rows="2" maxlength="160" placeholder="เช่น ชวนเพื่อน 1 คนมองฟ้าแล้วชี้ก้อนเมฆ หรือ แอบหยิบทิชชู่ให้ก่อนเขาขอ" required></textarea>
-              <div id="actionChips" class="chip-row"></div>
+              <span id="action1FieldLabel">1. การกระทำข้อที่ 1 (Action 1)</span>
+              <textarea id="action1Input" rows="2" maxlength="160" placeholder="เช่น ชวนเพื่อน 1 คนมองฟ้าแล้วชี้ก้อนเมฆ หรือ แอบหยิบทิชชู่ให้ก่อนเขาขอ" required></textarea>
             </label>
 
+            <label class="field" id="action2FieldWrap">
+              <span>2. การกระทำข้อที่ 2 (Action 2)</span>
+              <textarea id="action2Input" rows="2" maxlength="160" placeholder="ใส่อีก 1 การกระทำที่ต่างจากข้อแรก เผื่อเพื่อนมีตัวเลือกให้ทำ"></textarea>
+            </label>
+
+            <div class="field" id="actionChipsWrap">
+              <span class="muted-small">ไอเดีย Action แนะนำ (แตะเพื่อเติมลงในช่องที่ว่างหรือช่องที่กำลังเลือก):</span>
+              <div id="actionChips" class="chip-row"></div>
+            </div>
+
             <label class="field" id="conditionFieldWrap">
-              <span>2. เงื่อนไข / จังหวะเวลา (Condition)</span>
+              <span>3. เงื่อนไข / จังหวะเวลา (Condition)</span>
               <textarea id="conditionInput" rows="2" maxlength="160" placeholder="เช่น ตอนกำลังรออาหารมาเสิร์ฟ หรือ ทันทีที่มีคนพูดคำว่าหิว"></textarea>
+              <span class="muted-small">ไอเดีย Condition แนะนำ:</span>
               <div id="conditionChips" class="chip-row"></div>
             </label>
 
@@ -171,12 +181,12 @@
           </div>
 
           <div id="missionContentBox" class="mission-revealed-box hidden">
-            <div class="mission-part">
-              <span class="mission-part-label" id="assignedActionLabel">ต้องทำอะไร</span>
-              <p id="assignedActionText" class="mission-main-text">-</p>
-            </div>
+            <p id="chooseActionHint" class="hint-box">
+              <strong>เลือกทำ 1 ข้อจาก 2 ตัวเลือกนี้</strong> ให้ตรงกับเงื่อนไขด้านล่าง (กดที่การ์ดเพื่อเลือก Action ที่จะทำ):
+            </p>
+            <div id="assignedActionsList" class="action-choice-list"></div>
             <div id="assignedConditionWrap" class="mission-part mission-part-condition">
-              <span class="mission-part-label">เงื่อนไข / จังหวะเวลา</span>
+              <span class="mission-part-label">เงื่อนไข / จังหวะเวลา (1 ข้อ)</span>
               <p id="assignedConditionText" class="mission-sub-text">-</p>
             </div>
             <div class="mission-card-actions">

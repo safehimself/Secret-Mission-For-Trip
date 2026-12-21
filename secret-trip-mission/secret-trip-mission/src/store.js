@@ -4,7 +4,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { distributeMissions } = require('./shuffle');
-const { DECOY_ACTIONS, DECOY_CONDITIONS, DECOY_CLASSIC_MISSIONS } = require('./decoys');
 
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -32,7 +31,7 @@ function generateToken() {
 function generateRoomCode(existingRooms) {
   for (let i = 0; i < 100; i++) {
     let code = '';
-    for (let j = 0; j < 6; j++) {
+    for (let j = 0; j < 4; j++) {
       code += ROOM_CODE_ALPHABET[crypto.randomInt(0, ROOM_CODE_ALPHABET.length)];
     }
     if (!existingRooms[code]) return code;
@@ -188,10 +187,12 @@ class RoomStore {
       name: cleanName,
       pinHash: hashSecret(cleanPin),
       token: generateToken(),
-      action: '',
+      action1: '',
+      action2: '',
       condition: '',
       submitted: false,
       assigned: null,
+      chosenActionIndex: null,
       completed: false,
       joinedAt: new Date().toISOString()
     };
@@ -252,7 +253,7 @@ class RoomStore {
     return this.serializePlayerMe(room, player);
   }
 
-  submitMission(code, playerToken, { action, condition }) {
+  submitMission(code, playerToken, { action, action1, action2, condition }) {
     const room = this.getRoomOrThrow(code);
     if (room.status !== 'collecting') {
       const err = new Error('ไม่สามารถแก้ไขภารกิจได้หลังสุ่มแจกแล้ว');
@@ -261,27 +262,48 @@ class RoomStore {
     }
 
     const player = this.getPlayerByToken(room, playerToken);
-    const cleanAction = sanitizeText(action, 160);
+    const cleanAction1 = sanitizeText(action1 !== undefined ? action1 : action, 160);
+    const cleanAction2 = sanitizeText(action2, 160);
     const cleanCondition = sanitizeText(condition, 160);
 
-    if (!cleanAction) {
-      const err = new Error(
-        room.mode === 'classic'
-          ? 'กรุณากรอกภารกิจของคุณ'
-          : 'กรุณากรอกส่วน "การกระทำ"'
-      );
+    if (room.mode === 'classic') {
+      if (!cleanAction1) {
+        const err = new Error('กรุณากรอกภารกิจของคุณ');
+        err.status = 400;
+        throw err;
+      }
+      player.action1 = cleanAction1;
+      player.action2 = '';
+      player.condition = '';
+      player.submitted = true;
+      this.save();
+      return {
+        me: this.serializePlayerMe(room, player),
+        room: this.getPublicRoomState(code)
+      };
+    }
+
+    if (!cleanAction1 || !cleanAction2) {
+      const err = new Error('กรุณากรอกส่วน "การกระทำ (Action)" ให้ครบทั้ง 2 ข้อ');
       err.status = 400;
       throw err;
     }
 
-    if (room.mode === 'modular' && !cleanCondition) {
+    if (cleanAction1.toLowerCase() === cleanAction2.toLowerCase()) {
+      const err = new Error('กรุณากรอก Action ทั้ง 2 ข้อให้แตกต่างกัน');
+      err.status = 400;
+      throw err;
+    }
+
+    if (!cleanCondition) {
       const err = new Error('กรุณากรอกส่วน "เงื่อนไข / จังหวะเวลา"');
       err.status = 400;
       throw err;
     }
 
-    player.action = cleanAction;
-    player.condition = room.mode === 'modular' ? cleanCondition : '';
+    player.action1 = cleanAction1;
+    player.action2 = cleanAction2;
+    player.condition = cleanCondition;
     player.submitted = true;
     this.save();
 
@@ -291,7 +313,33 @@ class RoomStore {
     };
   }
 
-  toggleComplete(code, playerToken, completed) {
+  selectAction(code, playerToken, actionIndex) {
+    const room = this.getRoomOrThrow(code);
+    if (room.status !== 'revealed') {
+      const err = new Error('สามารถเลือก Action ได้เฉพาะช่วงที่กำลังเล่นภารกิจ');
+      err.status = 409;
+      throw err;
+    }
+    const player = this.getPlayerByToken(room, playerToken);
+    const idx = Number(actionIndex);
+    const count = player.assigned && Array.isArray(player.assigned.actions)
+      ? player.assigned.actions.length
+      : 0;
+    if (!Number.isInteger(idx) || idx < 0 || idx >= count) {
+      const err = new Error('ตัวเลือก Action ไม่ถูกต้อง');
+      err.status = 400;
+      throw err;
+    }
+    player.chosenActionIndex = idx;
+    this.save();
+
+    return {
+      me: this.serializePlayerMe(room, player),
+      room: this.getPublicRoomState(code)
+    };
+  }
+
+  toggleComplete(code, playerToken, completed, actionIndex) {
     const room = this.getRoomOrThrow(code);
     if (room.status !== 'revealed') {
       const err = new Error('สามารถอัปเดตสถานะภารกิจได้เฉพาะช่วงที่กำลังเล่นภารกิจ');
@@ -299,7 +347,29 @@ class RoomStore {
       throw err;
     }
     const player = this.getPlayerByToken(room, playerToken);
-    player.completed = Boolean(completed);
+    const nextCompleted = Boolean(completed);
+
+    if (actionIndex !== undefined && actionIndex !== null) {
+      const idx = Number(actionIndex);
+      const count = player.assigned && Array.isArray(player.assigned.actions)
+        ? player.assigned.actions.length
+        : 0;
+      if (Number.isInteger(idx) && idx >= 0 && idx < count) {
+        player.chosenActionIndex = idx;
+      }
+    }
+
+    if (
+      nextCompleted &&
+      room.mode === 'modular' &&
+      player.chosenActionIndex === null
+    ) {
+      const err = new Error('กรุณาเลือกก่อนว่าจะทำ Action ข้อที่ 1 หรือ 2');
+      err.status = 400;
+      throw err;
+    }
+
+    player.completed = nextCompleted;
     this.save();
 
     return {
@@ -354,15 +424,12 @@ class RoomStore {
     }
 
     const assignments = distributeMissions(submittedPlayers, {
-      mode: room.mode,
-      includeDecoys: room.includeDecoys,
-      decoyActions: DECOY_ACTIONS,
-      decoyConditions: DECOY_CONDITIONS,
-      decoyClassic: DECOY_CLASSIC_MISSIONS
+      mode: room.mode
     });
 
     for (const player of room.players) {
       player.assigned = assignments.get(player.id) || null;
+      player.chosenActionIndex = room.mode === 'classic' ? 0 : null;
       player.completed = false;
     }
 
@@ -395,10 +462,12 @@ class RoomStore {
     this.assertHost(room, hostToken);
 
     for (const player of room.players) {
-      player.action = '';
+      player.action1 = '';
+      player.action2 = '';
       player.condition = '';
       player.submitted = false;
       player.assigned = null;
+      player.chosenActionIndex = null;
       player.completed = false;
     }
 
@@ -415,7 +484,7 @@ class RoomStore {
     if ((room.status === 'revealed' || room.status === 'ended') && player.assigned) {
       // Never expose who authored the assigned parts during the game!
       assignedPublic = {
-        action: player.assigned.action,
+        actions: player.assigned.actions,
         condition: player.assigned.condition
       };
     }
@@ -425,10 +494,12 @@ class RoomStore {
       name: player.name,
       submitted: player.submitted,
       mySubmission: {
-        action: player.action,
-        condition: player.condition
+        action1: player.action1 || player.action || '',
+        action2: player.action2 || '',
+        condition: player.condition || ''
       },
       assigned: assignedPublic,
+      chosenActionIndex: player.chosenActionIndex,
       completed: player.completed
     };
   }
@@ -442,12 +513,17 @@ class RoomStore {
     if (room.status === 'ended') {
       fullReveal = room.players.map((p) => ({
         playerName: p.name,
-        submittedAction: p.action,
-        submittedCondition: p.condition,
-        assignedAction: p.assigned ? p.assigned.action : '',
+        submittedActions: room.mode === 'modular'
+          ? [p.action1 || p.action || '', p.action2 || ''].filter(Boolean)
+          : [p.action1 || p.action || ''].filter(Boolean),
+        submittedCondition: p.condition || '',
+        assignedActions: p.assigned ? p.assigned.actions : [],
         assignedCondition: p.assigned ? p.assigned.condition : '',
-        actionAuthorName: p.assigned ? p.assigned.actionAuthorName : '',
+        actionAuthorNames: p.assigned
+          ? p.assigned.actionAuthors.map((a) => a.name)
+          : [],
         conditionAuthorName: p.assigned ? p.assigned.conditionAuthorName : '',
+        chosenActionIndex: p.chosenActionIndex,
         completed: p.completed
       }));
     }

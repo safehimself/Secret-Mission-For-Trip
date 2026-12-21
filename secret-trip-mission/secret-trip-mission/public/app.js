@@ -4,14 +4,22 @@ const ACTION_SUGGESTIONS = [
   'แกล้งทักว่ามีอะไรติดผมแล้วแตะไหล่/หัวเบาๆ 1 ที',
   'ขอให้เพื่อน 1 คนช่วยถ่ายรูปมุมเผลอให้',
   'ชมรองเท้าหรือเสื้อของเพื่อนอย่างจริงใจสุดๆ',
-  'ทำให้เพื่อนพูดคำว่า "ใช่เลย" ออกมาให้ได้'
+  'ทำให้เพื่อนพูดคำว่า "ใช่เลย" ออกมาให้ได้',
+  'แอบหยิบทิชชู่หรือส่งน้ำให้เพื่อนก่อนที่เขาจะเอ่ยปากขอ',
+  'ชี้ไปที่วิวข้างทางหรือท้องฟ้าแล้วชวนเพื่อนหันไปมองตามให้ได้',
+  'แกล้งหาวให้มีเพื่อนอย่างน้อย 1 คนหาวตาม',
+  'แกล้งจำชื่อร้านหรือชื่อสถานที่ผิดแบบมั่นใจสุดๆ ให้เพื่อนแก้ให้'
 ];
 
 const CONDITION_SUGGESTIONS = [
   'ตอนกำลังจะถ่ายรูปกลุ่ม',
   'ระหว่างรออาหารหรือเครื่องดื่มมาเสิร์ฟ',
   'ทันทีที่มีคนพูดคำว่า "หิว" หรือ "ร้อน"',
-  'ก่อนขึ้นรถเดินทางไปจุดถัดไป'
+  'ก่อนขึ้นรถเดินทางไปจุดถัดไป',
+  'ตอนที่ทุกคนกำลังเดินเข้าหรือออกจากร้าน',
+  'ภายใน 10 นาทีหลังจากถึงจุดเช็กอินใหม่',
+  'ตอนที่มีคนหยิบมือถือขึ้นมาเช็กแผนที่หรือเวลา',
+  'ก่อนที่จะเริ่มกินข้าวคำแรกของมื้อ'
 ];
 
 const state = {
@@ -22,7 +30,8 @@ const state = {
   hostToken: null,
   authTab: 'join',
   peeking: false,
-  pollTimer: null
+  pollTimer: null,
+  focusedActionField: null
 };
 
 const els = {
@@ -55,8 +64,10 @@ const els = {
   mySubmitBadge: document.getElementById('mySubmitBadge'),
   modularExplain: document.getElementById('modularExplain'),
   missionForm: document.getElementById('missionForm'),
-  actionFieldLabel: document.getElementById('actionFieldLabel'),
-  actionInput: document.getElementById('actionInput'),
+  action1FieldLabel: document.getElementById('action1FieldLabel'),
+  action1Input: document.getElementById('action1Input'),
+  action2FieldWrap: document.getElementById('action2FieldWrap'),
+  action2Input: document.getElementById('action2Input'),
   actionChips: document.getElementById('actionChips'),
   conditionFieldWrap: document.getElementById('conditionFieldWrap'),
   conditionInput: document.getElementById('conditionInput'),
@@ -66,8 +77,8 @@ const els = {
   missionPrivacyShield: document.getElementById('missionPrivacyShield'),
   togglePeekBtn: document.getElementById('togglePeekBtn'),
   missionContentBox: document.getElementById('missionContentBox'),
-  assignedActionLabel: document.getElementById('assignedActionLabel'),
-  assignedActionText: document.getElementById('assignedActionText'),
+  chooseActionHint: document.getElementById('chooseActionHint'),
+  assignedActionsList: document.getElementById('assignedActionsList'),
   assignedConditionWrap: document.getElementById('assignedConditionWrap'),
   assignedConditionText: document.getElementById('assignedConditionText'),
   hidePeekBtn: document.getElementById('hidePeekBtn'),
@@ -123,6 +134,21 @@ async function apiFetch(url, options = {}) {
   return data;
 }
 
+function pickActionTargetInput() {
+  const isClassic = state.room && state.room.mode === 'classic';
+  if (isClassic) return els.action1Input;
+  if (state.focusedActionField === 'action2') return els.action2Input;
+  if (state.focusedActionField === 'action1') {
+    if (els.action1Input.value.trim() && !els.action2Input.value.trim()) {
+      return els.action2Input;
+    }
+    return els.action1Input;
+  }
+  if (!els.action1Input.value.trim()) return els.action1Input;
+  if (!els.action2Input.value.trim()) return els.action2Input;
+  return els.action1Input;
+}
+
 function renderSuggestionChips() {
   els.actionChips.innerHTML = '';
   ACTION_SUGGESTIONS.forEach((text) => {
@@ -131,7 +157,9 @@ function renderSuggestionChips() {
     btn.className = 'chip-btn';
     btn.textContent = text;
     btn.addEventListener('click', () => {
-      els.actionInput.value = text;
+      const target = pickActionTargetInput();
+      target.value = text;
+      target.focus();
     });
     els.actionChips.appendChild(btn);
   });
@@ -215,6 +243,59 @@ async function loadRoomData(syncInputs) {
   }
 }
 
+async function selectAssignedAction(actionIndex) {
+  if (!state.room || state.room.status !== 'revealed') return;
+  try {
+    const data = await apiFetch(`/api/rooms/${state.roomCode}/select-action`, {
+      method: 'POST',
+      body: JSON.stringify({ actionIndex })
+    });
+    state.me = data.me;
+    state.room = data.room;
+    showToast(`เลือกทำ Action ตัวเลือกที่ ${actionIndex + 1} แล้ว`);
+    renderRoom(false);
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+function renderAssignedActions(room, me) {
+  els.assignedActionsList.innerHTML = '';
+  const assigned = me.assigned;
+  if (!assigned || !Array.isArray(assigned.actions)) return;
+
+  const isModular = room.mode === 'modular';
+  els.chooseActionHint.classList.toggle('hidden', !isModular);
+
+  if (!isModular) {
+    const div = document.createElement('div');
+    div.className = 'mission-part';
+    div.innerHTML = `
+      <span class="mission-part-label">ภารกิจลับ</span>
+      <p class="mission-main-text">${escapeHtml(assigned.actions[0] || '-')}</p>
+    `;
+    els.assignedActionsList.appendChild(div);
+    return;
+  }
+
+  assigned.actions.forEach((actionText, idx) => {
+    const isSelected = me.chosenActionIndex === idx;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `action-choice-card${isSelected ? ' selected' : ''}`;
+    btn.disabled = room.status !== 'revealed';
+    btn.innerHTML = `
+      <div class="action-choice-head">
+        <span class="mission-part-label">ตัวเลือก Action ที่ ${idx + 1}</span>
+        <span class="choice-badge">${isSelected ? 'เลือกทำข้อนี้ ✅' : 'แตะเพื่อเลือก'}</span>
+      </div>
+      <p class="mission-main-text">${escapeHtml(actionText)}</p>
+    `;
+    btn.addEventListener('click', () => selectAssignedAction(idx));
+    els.assignedActionsList.appendChild(btn);
+  });
+}
+
 function renderRoom(syncInputs) {
   const room = state.room;
   if (!room) return;
@@ -231,9 +312,8 @@ function renderRoom(syncInputs) {
   els.roomStatusPill.textContent = st.text;
   els.roomStatusPill.className = st.cls;
 
-  const modeLabel =
-    room.mode === 'modular' ? '🧩 สุ่มไขว้ชิ้นส่วน' : '📝 ภารกิจเดี่ยว';
-  els.roomModePill.textContent = modeLabel;
+  els.roomModePill.textContent =
+    room.mode === 'modular' ? '🧩 สุ่มไขว้ชิ้นส่วน (2 Action)' : '📝 ภารกิจเดี่ยว';
 
   // Player auth vs workspace
   if (!state.me) {
@@ -267,14 +347,17 @@ function renderRoom(syncInputs) {
 
       const isModular = room.mode === 'modular';
       els.modularExplain.classList.toggle('hidden', !isModular);
+      els.action2FieldWrap.classList.toggle('hidden', !isModular);
       els.conditionFieldWrap.classList.toggle('hidden', !isModular);
+      els.action2Input.required = isModular;
       els.conditionInput.required = isModular;
-      els.actionFieldLabel.textContent = isModular
-        ? '1. การกระทำ (Action)'
+      els.action1FieldLabel.textContent = isModular
+        ? '1. การกระทำข้อที่ 1 (Action 1)'
         : 'ภารกิจลับของคุณ';
 
       if (syncInputs) {
-        els.actionInput.value = state.me.mySubmission.action || '';
+        els.action1Input.value = state.me.mySubmission.action1 || '';
+        els.action2Input.value = state.me.mySubmission.action2 || '';
         els.conditionInput.value = state.me.mySubmission.condition || '';
       }
     } else {
@@ -297,9 +380,7 @@ function renderRoom(syncInputs) {
 
       const assigned = state.me.assigned;
       if (assigned) {
-        els.assignedActionLabel.textContent =
-          room.mode === 'modular' ? 'การกระทำ (Action)' : 'ภารกิจลับ';
-        els.assignedActionText.textContent = assigned.action;
+        renderAssignedActions(room, state.me);
         if (room.mode === 'modular' && assigned.condition) {
           els.assignedConditionWrap.classList.remove('hidden');
           els.assignedConditionText.textContent = assigned.condition;
@@ -314,8 +395,8 @@ function renderRoom(syncInputs) {
       const own = state.me.mySubmission;
       els.myOwnSubmittedPreview.textContent =
         room.mode === 'modular'
-          ? `${own.action} — [${own.condition}]`
-          : own.action || '-';
+          ? `Action 1: ${own.action1} | Action 2: ${own.action2} — [เงื่อนไข: ${own.condition}]`
+          : own.action1 || '-';
     }
   }
 
@@ -326,23 +407,34 @@ function renderRoom(syncInputs) {
     room.fullReveal.forEach((item) => {
       const div = document.createElement('div');
       div.className = 'reveal-item';
-      const missionText = item.assignedCondition
-        ? `${item.assignedAction} (${item.assignedCondition})`
-        : item.assignedAction;
-      const authorMeta = item.assignedCondition
-        ? `คนคิดการกระทำ: ${item.actionAuthorName} | คนคิดเงื่อนไข: ${item.conditionAuthorName}`
-        : `คนคิดภารกิจ: ${item.actionAuthorName}`;
       const statusBadge = item.completed
         ? '<span class="pill">สำเร็จ 🏆</span>'
         : '<span class="pill pill-muted">ยังไม่สำเร็จ</span>';
+
+      const actionsHtml = (item.assignedActions || [])
+        .map((act, idx) => {
+          const picked =
+            room.mode === 'modular' && item.chosenActionIndex === idx
+              ? ' <strong>(เลือกทำข้อนี้)</strong>'
+              : '';
+          const author = (item.actionAuthorNames && item.actionAuthorNames[idx]) || '-';
+          const label =
+            room.mode === 'modular' ? `Action ${idx + 1}` : 'ภารกิจ';
+          return `<p class="reveal-detail"><strong>${label}:</strong> ${escapeHtml(act)}${picked} <span class="reveal-meta">(คนคิด: ${escapeHtml(author)})</span></p>`;
+        })
+        .join('');
+
+      const conditionHtml = item.assignedCondition
+        ? `<p class="reveal-detail"><strong>เงื่อนไข:</strong> ${escapeHtml(item.assignedCondition)} <span class="reveal-meta">(คนคิด: ${escapeHtml(item.conditionAuthorName)})</span></p>`
+        : '';
 
       div.innerHTML = `
         <div class="reveal-item-head">
           <strong>${escapeHtml(item.playerName)}</strong>
           ${statusBadge}
         </div>
-        <p class="reveal-detail"><strong>ได้รับ:</strong> ${escapeHtml(missionText)}</p>
-        <p class="reveal-meta">${escapeHtml(authorMeta)}</p>
+        ${actionsHtml}
+        ${conditionHtml}
       `;
       els.fullRevealList.appendChild(div);
     });
@@ -463,6 +555,13 @@ els.homeLink.addEventListener('click', (e) => {
   goHome();
 });
 
+els.action1Input.addEventListener('focus', () => {
+  state.focusedActionField = 'action1';
+});
+els.action2Input.addEventListener('focus', () => {
+  state.focusedActionField = 'action2';
+});
+
 els.createRoomForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const mode = document.querySelector('input[name="roomMode"]:checked').value;
@@ -544,7 +643,8 @@ els.missionForm.addEventListener('submit', async (e) => {
     const data = await apiFetch(`/api/rooms/${state.roomCode}/mission`, {
       method: 'POST',
       body: JSON.stringify({
-        action: els.actionInput.value,
+        action1: els.action1Input.value,
+        action2: els.action2Input.value,
         condition: els.conditionInput.value
       })
     });
@@ -570,9 +670,10 @@ els.hidePeekBtn.addEventListener('click', () => {
 els.toggleCompleteBtn.addEventListener('click', async () => {
   if (!state.me) return;
   try {
+    const nextCompleted = !state.me.completed;
     const data = await apiFetch(`/api/rooms/${state.roomCode}/complete`, {
       method: 'POST',
-      body: JSON.stringify({ completed: !state.me.completed })
+      body: JSON.stringify({ completed: nextCompleted })
     });
     state.me = data.me;
     state.room = data.room;
