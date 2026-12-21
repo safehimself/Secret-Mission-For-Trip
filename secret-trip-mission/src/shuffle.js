@@ -39,7 +39,6 @@ function sattoloDerangement(n) {
 
 /**
  * Generates a random derangement of length n where perm[i] !== i.
- * Unlike Sattolo alone (single cycle), rejection sampling covers all derangements uniformly.
  */
 function randomDerangement(n) {
   if (n < 2) {
@@ -62,9 +61,8 @@ function randomDerangement(n) {
 
 /**
  * Picks two derangements (permA, permC) for N players such that:
- *  - permA[i] !== i
- *  - permC[i] !== i
- *  - For N >= 3: permA[i] !== permC[i] (so nobody gets both parts from the same author)
+ *  - permA[i] !== i and permC[i] !== i
+ *  - For N >= 3: permA[i] !== permC[i]
  */
 function pairedDerangements(n) {
   if (n < 2) {
@@ -89,63 +87,62 @@ function pairedDerangements(n) {
     }
   }
 
-  // Deterministic fallback guaranteed valid for any n >= 3:
-  // Build one random cycle via Sattolo and shift by +1 and +2 along the cycle.
   const permA = sattoloDerangement(n);
   const permC = permA.map((nextIdx) => permA[nextIdx]);
   return { permA, permC };
 }
 
 /**
- * Assigns items from a pool (which may include system decoy items) to players
- * such that no player receives an item they authored.
- * Also optionally avoids assigning an item from a forbiddenOwnerPerSlot[i]
- * (used in modular mode so action and condition don't share the same human author when n >= 3).
+ * Picks three derangements (perm1, perm2, permC) for assigning 2 actions + 1 condition:
+ *  - perm1[i] !== i, perm2[i] !== i, permC[i] !== i
+ *  - For N >= 3: perm1[i] !== perm2[i] (the 2 actions come from different authors)
+ *  - For N >= 4: permC[i] !== perm1[i] && permC[i] !== perm2[i] (all 3 pieces from distinct authors)
  */
-function assignFromPool(players, pool, forbiddenOwnerPerPlayer = null) {
-  const n = players.length;
-  if (pool.length < n) {
-    throw new Error('Pool size must be at least equal to player count.');
+function tripleDerangements(n) {
+  if (n < 2) {
+    throw new Error('Triple derangements require at least 2 participants.');
+  }
+  if (n === 2) {
+    return { perm1: [1, 0], perm2: [1, 0], permC: [1, 0] };
+  }
+  if (n === 3) {
+    const { permA: perm1, permC: perm2 } = pairedDerangements(3);
+    const permC = randomDerangement(3);
+    return { perm1, perm2, permC };
   }
 
   for (let attempt = 0; attempt < 512; attempt++) {
-    const drawn = shuffleArray(pool).slice(0, n);
-    let valid = true;
+    const perm1 = randomDerangement(n);
+    const perm2 = randomDerangement(n);
+    const permC = randomDerangement(n);
+    let allDistinct = true;
     for (let i = 0; i < n; i++) {
-      const item = drawn[i];
-      if (item.authorId && item.authorId === players[i].id) {
-        valid = false;
-        break;
-      }
-      if (
-        forbiddenOwnerPerPlayer &&
-        item.authorId &&
-        forbiddenOwnerPerPlayer[i] &&
-        item.authorId === forbiddenOwnerPerPlayer[i]
-      ) {
-        valid = false;
+      if (perm1[i] === perm2[i] || perm1[i] === permC[i] || perm2[i] === permC[i]) {
+        allDistinct = false;
         break;
       }
     }
-    if (valid) return drawn;
+    if (allDistinct) {
+      return { perm1, perm2, permC };
+    }
   }
 
-  // Fallback: assign purely from player items using paired/single derangement
-  // if random pool draws hit an unusual constraint collision.
-  return null;
+  // Deterministic fallback guaranteed valid for any n >= 4
+  const perm1 = sattoloDerangement(n);
+  const perm2 = perm1.map((nextIdx) => perm1[nextIdx]);
+  const permC = perm2.map((nextIdx) => perm1[nextIdx]);
+  return { perm1, perm2, permC };
 }
 
 /**
  * Generates mission assignments for all submitted players in a room.
  *
- * @param {Array<{id: string, name: string, action: string, condition: string}>} players
+ * In modular mode, each player submits 2 actions and 1 condition, and receives
+ * 2 distinct actions (from other players) + 1 condition (from another player).
+ *
+ * @param {Array<{id: string, name: string, action1?: string, action2?: string, action?: string, condition: string}>} players
  * @param {Object} options
  * @param {'modular'|'classic'} options.mode
- * @param {boolean} options.includeDecoys
- * @param {Array<string>} options.decoyActions
- * @param {Array<string>} options.decoyConditions
- * @param {Array<string>} options.decoyClassic
- * @returns {Map<string, {action: string, condition: string, actionAuthorId: string|null, actionAuthorName: string, conditionAuthorId: string|null, conditionAuthorName: string, isSystemAction: boolean, isSystemCondition: boolean}>}
  */
 function distributeMissions(players, options) {
   const n = players.length;
@@ -153,120 +150,53 @@ function distributeMissions(players, options) {
     throw new Error('ต้องมีผู้เล่นที่ส่งภารกิจอย่างน้อย 2 คนขึ้นไปจึงจะสุ่มแจกได้');
   }
 
-  const {
-    mode = 'modular',
-    includeDecoys = false,
-    decoyActions = [],
-    decoyConditions = [],
-    decoyClassic = []
-  } = options || {};
-
+  const { mode = 'modular' } = options || {};
   const assignments = new Map();
 
   if (mode === 'classic') {
-    const playerPool = players.map((p) => ({
-      text: p.action,
-      authorId: p.id,
-      authorName: p.name,
-      isSystem: false
-    }));
-
-    let chosen = null;
-    if (includeDecoys && decoyClassic.length > 0) {
-      const decoyCount = Math.max(2, Math.ceil(n / 2));
-      const decoys = shuffleArray(decoyClassic)
-        .slice(0, decoyCount)
-        .map((text) => ({
-          text,
-          authorId: null,
-          authorName: 'ระบบ (ตัวหลอก)',
-          isSystem: true
-        }));
-      chosen = assignFromPool(players, [...playerPool, ...decoys]);
-    }
-
-    if (!chosen) {
-      const perm = randomDerangement(n);
-      chosen = perm.map((idx) => playerPool[idx]);
-    }
-
+    const perm = randomDerangement(n);
     for (let i = 0; i < n; i++) {
-      const item = chosen[i];
+      const source = players[perm[i]];
+      const text = source.action1 || source.action || '';
       assignments.set(players[i].id, {
-        action: item.text,
+        actions: [text],
         condition: '',
-        actionAuthorId: item.authorId,
-        actionAuthorName: item.authorName,
+        actionAuthors: [{ id: source.id, name: source.name }],
         conditionAuthorId: null,
-        conditionAuthorName: '',
-        isSystemAction: item.isSystem,
-        isSystemCondition: false
+        conditionAuthorName: ''
       });
     }
     return assignments;
   }
 
-  // Modular cross-mix mode
-  const actionPool = players.map((p) => ({
-    text: p.action,
-    authorId: p.id,
-    authorName: p.name,
-    isSystem: false
-  }));
-  const conditionPool = players.map((p) => ({
-    text: p.condition,
-    authorId: p.id,
-    authorName: p.name,
-    isSystem: false
-  }));
-
-  let chosenActions = null;
-  let chosenConditions = null;
-
-  if (includeDecoys && decoyActions.length > 0 && decoyConditions.length > 0) {
-    const decoyCount = Math.max(2, Math.ceil(n / 2));
-    const extraActions = shuffleArray(decoyActions)
-      .slice(0, decoyCount)
-      .map((text) => ({
-        text,
-        authorId: null,
-        authorName: 'ระบบ (ตัวหลอก)',
-        isSystem: true
-      }));
-    const extraConditions = shuffleArray(decoyConditions)
-      .slice(0, decoyCount)
-      .map((text) => ({
-        text,
-        authorId: null,
-        authorName: 'ระบบ (ตัวหลอก)',
-        isSystem: true
-      }));
-
-    chosenActions = assignFromPool(players, [...actionPool, ...extraActions]);
-    if (chosenActions) {
-      const forbidden = n >= 3 ? chosenActions.map((a) => a.authorId) : null;
-      chosenConditions = assignFromPool(players, [...conditionPool, ...extraConditions], forbidden);
-    }
+  // Modular cross-mix mode: 2 actions + 1 condition per player
+  // Randomly decide which of each player's 2 actions goes into wave 1 vs wave 2
+  const wave1Actions = [];
+  const wave2Actions = [];
+  for (const p of players) {
+    const pair = [p.action1 || p.action || '', p.action2 || p.action1 || p.action || ''];
+    const ordered = randInt(2) === 0 ? [pair[0], pair[1]] : [pair[1], pair[0]];
+    wave1Actions.push({ text: ordered[0], authorId: p.id, authorName: p.name });
+    wave2Actions.push({ text: ordered[1], authorId: p.id, authorName: p.name });
   }
 
-  if (!chosenActions || !chosenConditions) {
-    const { permA, permC } = pairedDerangements(n);
-    chosenActions = permA.map((idx) => actionPool[idx]);
-    chosenConditions = permC.map((idx) => conditionPool[idx]);
-  }
+  const { perm1, perm2, permC } = tripleDerangements(n);
 
   for (let i = 0; i < n; i++) {
-    const a = chosenActions[i];
-    const c = chosenConditions[i];
+    const a1 = wave1Actions[perm1[i]];
+    const a2 = wave2Actions[perm2[i]];
+    const condOwner = players[permC[i]];
+    const chosenPair = randInt(2) === 0 ? [a1, a2] : [a2, a1];
+
     assignments.set(players[i].id, {
-      action: a.text,
-      condition: c.text,
-      actionAuthorId: a.authorId,
-      actionAuthorName: a.authorName,
-      conditionAuthorId: c.authorId,
-      conditionAuthorName: c.authorName,
-      isSystemAction: a.isSystem,
-      isSystemCondition: c.isSystem
+      actions: [chosenPair[0].text, chosenPair[1].text],
+      condition: condOwner.condition,
+      actionAuthors: [
+        { id: chosenPair[0].authorId, name: chosenPair[0].authorName },
+        { id: chosenPair[1].authorId, name: chosenPair[1].authorName }
+      ],
+      conditionAuthorId: condOwner.id,
+      conditionAuthorName: condOwner.name
     });
   }
 
@@ -278,5 +208,6 @@ module.exports = {
   sattoloDerangement,
   randomDerangement,
   pairedDerangements,
+  tripleDerangements,
   distributeMissions
 };
